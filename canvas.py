@@ -1,6 +1,8 @@
 import cv2
 import numpy as np
 import mediapipe as mp
+from mediapipe.tasks import python
+from mediapipe.tasks.python import vision
 import math
 import time
 import threading
@@ -71,18 +73,26 @@ class SoundEngine:
 # ------------------------------
 class HandSystem:
     def __init__(self):
-        self.mp_hands = mp.solutions.hands
-        self.hands = self.mp_hands.Hands(max_num_hands=1, min_detection_confidence=0.7)
-        self.mp_draw = mp.solutions.drawing_utils
+        base_options = python.BaseOptions(model_asset_path='hand_landmarker.task')
+        options = vision.HandLandmarkerOptions(
+            base_options=base_options,
+            running_mode=vision.RunningMode.IMAGE,
+            num_hands=1,
+            min_hand_detection_confidence=0.7,
+            min_hand_presence_confidence=0.7,
+            min_tracking_confidence=0.7
+        )
+        self.landmarker = vision.HandLandmarker.create_from_options(options)
         self.prev_pos = (0,0)
 
     # Process camera frame and extract hand landmark points
     def process(self, img):
         img_rgb = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-        results = self.hands.process(img_rgb)
+        mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=img_rgb)
+        results = self.landmarker.detect(mp_image)
         
-        if results.multi_hand_landmarks:
-            landmarks = results.multi_hand_landmarks[0].landmark
+        if results.hand_landmarks:
+            landmarks = results.hand_landmarks[0]
             h, w, c = img.shape
             
             # Convert normalized landmarks into pixel coordinates
